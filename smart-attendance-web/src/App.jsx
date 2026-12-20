@@ -77,7 +77,17 @@ export default function App() {
             import.meta.env.VITE_GOOGLE_CLIENT_ID ||
             (serverGoogleClientId.startsWith("YOUR_") ? "" : serverGoogleClientId),
         });
-        nextScreen = getToken() && getUser() ? "home" : "login";
+        const token = getToken();
+        if (serverConfig.demoMode) {
+          const validDemoSession = token?.startsWith("demo-token-") && getUser();
+          if (token && !validDemoSession) clearSession();
+          nextScreen = validDemoSession ? "home" : "login";
+          if (!validDemoSession) {
+            pendingNotice = "Demo mode active: sign in with demo@college.ac.in / demo1234 or Create Account.";
+          }
+        } else {
+          nextScreen = token && getUser() ? "home" : "login";
+        }
         if (minDelayDone) finishSplash();
       })
       .catch(() => {

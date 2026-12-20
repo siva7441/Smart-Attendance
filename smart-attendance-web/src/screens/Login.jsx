@@ -94,7 +94,13 @@ export default function Login({ go, onAuth, toast, config, dark, toggleDark }) {
             useOneTap={false}
           />
         </div>
-      ) : <p className="subtitle">Google sign-in is unavailable. Use email and password.</p>}
+      ) : (
+        <p className="subtitle" style={{ textAlign: "center" }}>
+          {config?.demoMode
+            ? "Demo login: demo@college.ac.in / demo1234"
+            : "Google sign-in is unavailable. Use email and password."}
+        </p>
+      )}
 
       {config?.googleClientId && (
         <p className="subtitle spaced" style={{marginTop: "8px", fontSize: "13px"}}>

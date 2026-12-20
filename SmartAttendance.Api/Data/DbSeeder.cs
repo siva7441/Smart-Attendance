@@ -18,18 +18,32 @@ public static class DbSeeder
             // Tables don't exist yet
         }
         
-        if (hasData) return;
-        
-        var cls = new ClassSection { Department = "AI & DS", Year = 2, Section = "A" };
-        cls.Students.AddRange(new[]
+        if (!hasData)
         {
-            new Student { RegisterNumber = "25ad055", FullName = "Siva" },
-            new Student { RegisterNumber = "25ad056", FullName = "santa" },
-            new Student { RegisterNumber = "25ad057", FullName = "kavin" },
-            new Student { RegisterNumber = "25ad058", FullName = "Jeya" },
-            new Student { RegisterNumber = "25ad059", FullName = "logesh" },
-        });
-        db.ClassSections.Add(cls);
-        db.SaveChanges();
+            var cls = new ClassSection { Department = "AI & DS", Year = 2, Section = "A" };
+            cls.Students.AddRange(new[]
+            {
+                new Student { RegisterNumber = "25ad055", FullName = "Siva" },
+                new Student { RegisterNumber = "25ad056", FullName = "santa" },
+                new Student { RegisterNumber = "25ad057", FullName = "kavin" },
+                new Student { RegisterNumber = "25ad058", FullName = "Jeya" },
+                new Student { RegisterNumber = "25ad059", FullName = "logesh" },
+            });
+            db.ClassSections.Add(cls);
+            db.SaveChanges();
+        }
+
+        if (!db.Faculties.Any())
+        {
+            db.Faculties.Add(new Faculty
+            {
+                FullName = "Demo Faculty",
+                EmployeeId = "FAC001",
+                Department = "AI & DS",
+                Email = "demo@college.ac.in",
+                PasswordHash = BCrypt.Net.BCrypt.HashPassword("demo1234")
+            });
+            db.SaveChanges();
+        }
     }
 }

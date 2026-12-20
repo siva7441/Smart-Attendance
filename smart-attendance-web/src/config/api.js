@@ -1,7 +1,12 @@
+import { demoApi } from "./demoApi";
+
 const configuredApiUrl = import.meta.env.VITE_API_URL || "";
 const apiBaseUrl = (configuredApiUrl || (import.meta.env.DEV ? "http://localhost:5080" : ""))
   .replace(/\/+$/, "")
   .replace(/\/api$/i, "");
+
+let demoActive = false;
+export const isDemoMode = () => demoActive;
 
 export const getToken = () =>
   localStorage.getItem("sa_token") || sessionStorage.getItem("sa_token");
@@ -84,17 +89,42 @@ async function request(path, options = {}) {
 const post = (path, body) => request(path, { method: "POST", body: JSON.stringify(body) });
 
 export const api = {
-  config: (options) => request("/config/public", options),
-  login: (identifier, password) => post("/auth/login", { identifier, password }),
-  register: (body) => post("/auth/register", body),
-  google: (idToken) => post("/auth/google", { idToken }),
-  classes: () => request("/classes"),
-  students: (classId) => request(`/classes/${classId}/students`),
-  history: (studentId) => request(`/classes/student/${studentId}/history`),
+  config: async (options) => {
+    if (!apiBaseUrl && !import.meta.env.DEV) {
+      demoActive = true;
+      return demoApi.config();
+    }
+    try {
+      const cfg = await request("/config/public", options);
+      demoActive = false;
+      return cfg;
+    } catch {
+      demoActive = true;
+      return demoApi.config();
+    }
+  },
+  login: (identifier, password) =>
+    demoActive ? demoApi.login(identifier, password) : post("/auth/login", { identifier, password }),
+  register: (body) =>
+    demoActive ? demoApi.register(body) : post("/auth/register", body),
+  google: (idToken) =>
+    demoActive ? demoApi.google(idToken) : post("/auth/google", { idToken }),
+  classes: () =>
+    demoActive ? demoApi.classes() : request("/classes"),
+  students: (classId) =>
+    demoActive ? demoApi.students(classId) : request(`/classes/${classId}/students`),
+  history: (studentId) =>
+    demoActive ? demoApi.history(studentId) : request(`/classes/student/${studentId}/history`),
   getRegular: (classId, date, session) =>
-    request(`/attendance/regular?classId=${classId}&date=${date}&session=${session}`),
-  saveRegular: (body) => post("/attendance/regular", body),
+    demoActive
+      ? demoApi.getRegular(classId, date, session)
+      : request(`/attendance/regular?classId=${classId}&date=${date}&session=${session}`),
+  saveRegular: (body) =>
+    demoActive ? demoApi.saveRegular(body) : post("/attendance/regular", body),
   getPeriod: (classId, date, period) =>
-    request(`/attendance/period?classId=${classId}&date=${date}&period=${period}`),
-  savePeriod: (body) => post("/attendance/period", body),
+    demoActive
+      ? demoApi.getPeriod(classId, date, period)
+      : request(`/attendance/period?classId=${classId}&date=${date}&period=${period}`),
+  savePeriod: (body) =>
+    demoActive ? demoApi.savePeriod(body) : post("/attendance/period", body),
 };
