@@ -1,6 +1,7 @@
 using System.Text;
 using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
 using SmartAttendance.Api.Data;
@@ -54,9 +55,25 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme).AddJw
 });
 builder.Services.AddAuthorization();
 
+var configuredOrigins = (cfg.GetSection("Cors:Origins").Get<string[]>() ?? Array.Empty<string>())
+    .Concat((Environment.GetEnvironmentVariable("CORS_ORIGINS") ?? "")
+        .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries))
+    .Select(origin => origin.Trim().TrimEnd('/'))
+    .Where(origin => !string.IsNullOrWhiteSpace(origin))
+    .ToHashSet(StringComparer.OrdinalIgnoreCase);
+
 builder.Services.AddCors(o => o.AddPolicy("web", p => p
-    .WithOrigins(cfg.GetSection("Cors:Origins").Get<string[]>() ?? Array.Empty<string>())
-    .AllowAnyHeader().AllowAnyMethod()));
+    .SetIsOriginAllowed(origin =>
+    {
+        var normalized = origin.TrimEnd('/');
+        if (configuredOrigins.Contains(normalized)) return true;
+        if (!Uri.TryCreate(normalized, UriKind.Absolute, out var uri)) return false;
+        return uri.Scheme.Equals("https", StringComparison.OrdinalIgnoreCase)
+            && uri.Host.StartsWith("smart-attendance", StringComparison.OrdinalIgnoreCase)
+            && uri.Host.EndsWith(".vercel.app", StringComparison.OrdinalIgnoreCase);
+    })
+    .AllowAnyHeader()
+    .AllowAnyMethod()));
 
 var app = builder.Build();
 
@@ -81,8 +98,18 @@ if (app.Environment.IsDevelopment())
     app.UseSwaggerUI();
 }
 
-app.UseHttpsRedirection();
+app.UseForwardedHeaders(new ForwardedHeadersOptions
+{
+    ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto
+});
+
 app.UseCors("web");
+
+if (!app.Environment.IsDevelopment())
+{
+    app.UseHttpsRedirection();
+}
+
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();

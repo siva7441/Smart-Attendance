@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { GoogleOAuthProvider } from "@react-oauth/google";
 import { api, getToken, getUser, clearSession } from "./config/api";
 import LoadingScreen from "./screens/LoadingScreen";
@@ -14,23 +14,62 @@ import Toast from "./components/Toast";
 export default function App() {
   const [screen, setScreen] = useState("loading");
   const [config, setConfig] = useState(null);
+  const [googleScriptFailed, setGoogleScriptFailed] = useState(false);
   const [user, setUser] = useState(getUser());
   const [dark, setDark] = useState(false);
   const [toast, setToast] = useState("");
+  const toastTimerRef = useRef(null);
+
+  const showToast = (m, duration = 3000) => {
+    setToast(m);
+    if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    toastTimerRef.current = setTimeout(() => setToast(""), duration);
+  };
 
   useEffect(() => {
     document.documentElement.dataset.theme = dark ? "dark" : "light";
   }, [dark]);
 
   useEffect(() => {
-    let backendAvailable = false;
-    const timer = setTimeout(() => {
-      setScreen(getToken() && backendAvailable ? "home" : "login");
+    let cancelled = false;
+    let settled = false;
+    let minDelayDone = false;
+    let nextScreen = null;
+    let pendingNotice = "";
+
+    const finishSplash = () => {
+      if (cancelled || settled || !nextScreen) return;
+      settled = true;
+      clearTimeout(minTimer);
+      clearTimeout(maxTimer);
+      setScreen(nextScreen);
+      if (pendingNotice) {
+        showToast(pendingNotice, 4500);
+      }
+    };
+
+    const minTimer = setTimeout(() => {
+      minDelayDone = true;
+      finishSplash();
+    }, 1200);
+
+    const maxTimer = setTimeout(() => {
+      if (cancelled || settled) return;
+      if (!nextScreen) {
+        setConfig((prev) => prev || {
+          googleClientId: import.meta.env.VITE_GOOGLE_CLIENT_ID || "",
+          websiteUrl: "",
+          collegeName: "",
+        });
+        nextScreen = "login";
+        pendingNotice = "Backend is unavailable. You can still open the login page; sign-in needs the backend.";
+      }
+      finishSplash();
     }, 3000);
 
-    api.config()
+    api.config({ timeoutMs: 2800 })
       .then((serverConfig) => {
-        backendAvailable = true;
+        if (cancelled || settled) return;
         const serverGoogleClientId = serverConfig.googleClientId || "";
         setConfig({
           ...serverConfig,
@@ -38,25 +77,33 @@ export default function App() {
             import.meta.env.VITE_GOOGLE_CLIENT_ID ||
             (serverGoogleClientId.startsWith("YOUR_") ? "" : serverGoogleClientId),
         });
+        nextScreen = getToken() && getUser() ? "home" : "login";
+        if (minDelayDone) finishSplash();
       })
-      .catch((error) => {
+      .catch(() => {
+        if (cancelled || settled) return;
         setConfig({
           googleClientId: import.meta.env.VITE_GOOGLE_CLIENT_ID || "",
           websiteUrl: "",
           collegeName: "",
         });
-        const detail = error instanceof Error ? error.message : "Check the backend URL and try again.";
-        setToast(`Backend unavailable: ${detail}`);
-        setScreen("login");
+        nextScreen = "login";
+        pendingNotice = "Backend is unavailable. You can still open the login page; sign-in needs the backend.";
+        if (minDelayDone) finishSplash();
       });
 
-    return () => clearTimeout(timer);
+    return () => {
+      cancelled = true;
+      clearTimeout(minTimer);
+      clearTimeout(maxTimer);
+      if (toastTimerRef.current) clearTimeout(toastTimerRef.current);
+    };
   }, []);
 
-  const showToast = (m) => { setToast(m); setTimeout(() => setToast(""), 2500); };
   const onAuth = (auth) => { setUser({ fullName: auth.fullName, email: auth.email }); setScreen("home"); };
   const logout = () => { clearSession(); setUser(null); setScreen("login"); };
-  const common = { go: setScreen, toast: showToast, config };
+  const effectiveConfig = googleScriptFailed && config ? { ...config, googleClientId: "" } : config;
+  const common = { go: setScreen, toast: showToast, config: effectiveConfig };
   const showNav = ["home", "mark", "view", "students"].includes(screen);
 
   const body = (
@@ -84,7 +131,14 @@ export default function App() {
     </div>
   );
 
-  return config?.googleClientId
-    ? <GoogleOAuthProvider clientId={config.googleClientId}>{body}</GoogleOAuthProvider>
+  return effectiveConfig?.googleClientId
+    ? (
+      <GoogleOAuthProvider
+        clientId={effectiveConfig.googleClientId}
+        onScriptLoadError={() => setGoogleScriptFailed(true)}
+      >
+        {body}
+      </GoogleOAuthProvider>
+    )
     : body;
 }

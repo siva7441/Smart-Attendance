@@ -32,29 +32,41 @@ export function clearSession() {
 }
 
 async function request(path, options = {}) {
+  const { timeoutMs = 15000, ...fetchOptions } = options;
+
   if (!apiBaseUrl && !import.meta.env.DEV) {
     throw new Error("The backend URL is not configured. Set VITE_API_URL in the deployment settings.");
   }
 
   const token = getToken();
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+
   let res;
   try {
     res = await fetch(`${apiBaseUrl}/api${path}`, {
-      ...options,
+      ...fetchOptions,
+      signal: fetchOptions.signal || controller.signal,
       headers: {
         "Content-Type": "application/json",
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
-        ...options.headers,
+        ...fetchOptions.headers,
       },
     });
   } catch (error) {
+    if (error instanceof DOMException && error.name === "AbortError") {
+      throw new Error(`Timed out connecting to the API at ${apiBaseUrl || "this origin"}.`);
+    }
     const reason = error instanceof Error ? error.message : "Network request failed.";
-    throw new Error(`Unable to connect to the API at ${apiBaseUrl}. ${reason}`);
+    throw new Error(`Unable to connect to the API at ${apiBaseUrl || "this origin"}. ${reason}`);
+  } finally {
+    clearTimeout(timeoutId);
   }
 
   if (res.status === 401 && token) {
     clearSession();
     window.location.reload();
+    throw new Error("Session expired. Please sign in again.");
   }
 
   let data;
@@ -72,7 +84,7 @@ async function request(path, options = {}) {
 const post = (path, body) => request(path, { method: "POST", body: JSON.stringify(body) });
 
 export const api = {
-  config: () => request("/config/public"),
+  config: (options) => request("/config/public", options),
   login: (identifier, password) => post("/auth/login", { identifier, password }),
   register: (body) => post("/auth/register", body),
   google: (idToken) => post("/auth/google", { idToken }),

@@ -25,6 +25,7 @@ export default function Login({ go, onAuth, toast, config, dark, toggleDark }) {
   }
 
   async function google(cred) {
+    if (!cred?.credential) return toast("Google sign-in failed");
     setGoogleBusy(true);
     try {
       const auth = await api.google(cred.credential);
@@ -81,16 +82,15 @@ export default function Login({ go, onAuth, toast, config, dark, toggleDark }) {
 
       {/* Prominent Google Sign-In / Sign-Up Button */}
       {config?.googleClientId ? (
-        <div className="btn-google glass">
+        <div className="btn-google glass" style={googleBusy ? { pointerEvents: "none", opacity: 0.6 } : undefined}>
           <GoogleLogin
             onSuccess={google}
             onError={() => toast("Google sign-in failed")}
             type="standard"
             theme="filled_blue"
             size="large"
-            logoAlignment="left"
-            text="Sign in with Google"
-            disabled={googleBusy}
+            logo_alignment="left"
+            text="signin_with"
             useOneTap={false}
           />
         </div>

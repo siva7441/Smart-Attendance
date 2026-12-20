@@ -1,6 +1,7 @@
 # .NET
 bin/
 obj/
+.aspnet/
 *.user
 *.suo
 *.userosscache
