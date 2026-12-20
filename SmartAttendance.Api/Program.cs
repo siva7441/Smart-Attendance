@@ -10,10 +10,17 @@ var builder = WebApplication.CreateBuilder(args);
 var cfg = builder.Configuration;
 
 var port = Environment.GetEnvironmentVariable("PORT");
-if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ASPNETCORE_URLS")) &&
-    int.TryParse(port, out var portNumber))
+if (string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("ASPNETCORE_URLS")))
 {
-    builder.WebHost.UseUrls($"http://0.0.0.0:{portNumber}");
+    if (int.TryParse(port, out var portNumber))
+    {
+        builder.WebHost.UseUrls($"http://0.0.0.0:{portNumber}");
+    }
+    else
+    {
+        var host = builder.Environment.IsDevelopment() ? "localhost" : "0.0.0.0";
+        builder.WebHost.UseUrls($"http://{host}:5080");
+    }
 }
 
 builder.Services.AddDbContext<AppDbContext>(o => o.UseSqlite(cfg.GetConnectionString("Default")));

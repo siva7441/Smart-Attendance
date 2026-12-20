@@ -1,5 +1,5 @@
 const configuredApiUrl = import.meta.env.VITE_API_URL || "";
-const apiBaseUrl = (configuredApiUrl || (import.meta.env.DEV ? "http://localhost:5000" : ""))
+const apiBaseUrl = (configuredApiUrl || (import.meta.env.DEV ? "http://localhost:5080" : ""))
   .replace(/\/+$/, "")
   .replace(/\/api$/i, "");
 
@@ -37,14 +37,20 @@ async function request(path, options = {}) {
   }
 
   const token = getToken();
-  const res = await fetch(`${apiBaseUrl}/api${path}`, {
-    ...options,
-    headers: {
-      "Content-Type": "application/json",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      ...options.headers,
-    },
-  });
+  let res;
+  try {
+    res = await fetch(`${apiBaseUrl}/api${path}`, {
+      ...options,
+      headers: {
+        "Content-Type": "application/json",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+        ...options.headers,
+      },
+    });
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : "Network request failed.";
+    throw new Error(`Unable to connect to the API at ${apiBaseUrl}. ${reason}`);
+  }
 
   if (res.status === 401 && token) {
     clearSession();

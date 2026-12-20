@@ -39,13 +39,14 @@ export default function App() {
             (serverGoogleClientId.startsWith("YOUR_") ? "" : serverGoogleClientId),
         });
       })
-      .catch(() => {
+      .catch((error) => {
         setConfig({
           googleClientId: import.meta.env.VITE_GOOGLE_CLIENT_ID || "",
           websiteUrl: "",
           collegeName: "",
         });
-        setToast("Backend is unavailable. You can still open the login page; sign-in needs the backend.");
+        const detail = error instanceof Error ? error.message : "Check the backend URL and try again.";
+        setToast(`Backend unavailable: ${detail}`);
         setScreen("login");
       });
 
