@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Search, X } from "lucide-react";
-import { api } from "../api";
+import { api } from "../config/api";
 
 export default function Students({ toast }) {
   const [classes, setClasses] = useState([]);

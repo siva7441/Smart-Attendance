@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { GoogleOAuthProvider } from "@react-oauth/google";
-import { api, getToken, getUser, clearSession } from "./api";
+import { api, getToken, getUser, clearSession } from "./config/api";
 import LoadingScreen from "./screens/LoadingScreen";
 import Login from "./screens/Login";
 import Register from "./screens/Register";
@@ -23,16 +23,31 @@ export default function App() {
   }, [dark]);
 
   useEffect(() => {
-    // Show loading for minimum 1.5s, then go to login/home immediately
-    // Don't wait for backend - load config in background
+    let backendAvailable = false;
     const timer = setTimeout(() => {
-      setScreen(getToken() ? "home" : "login");
-    }, 1500);
+      setScreen(getToken() && backendAvailable ? "home" : "login");
+    }, 3000);
 
-    // Try to load config from backend (non-blocking)
     api.config()
-      .then(setConfig)
-      .catch(() => setConfig({ googleClientId: "", websiteUrl: "", collegeName: "" }));
+      .then((serverConfig) => {
+        backendAvailable = true;
+        const serverGoogleClientId = serverConfig.googleClientId || "";
+        setConfig({
+          ...serverConfig,
+          googleClientId:
+            import.meta.env.VITE_GOOGLE_CLIENT_ID ||
+            (serverGoogleClientId.startsWith("YOUR_") ? "" : serverGoogleClientId),
+        });
+      })
+      .catch(() => {
+        setConfig({
+          googleClientId: import.meta.env.VITE_GOOGLE_CLIENT_ID || "",
+          websiteUrl: "",
+          collegeName: "",
+        });
+        setToast("Backend is unavailable. You can still open the login page; sign-in needs the backend.");
+        setScreen("login");
+      });
 
     return () => clearTimeout(timer);
   }, []);
@@ -68,7 +83,6 @@ export default function App() {
     </div>
   );
 
-  // Always render - GoogleOAuthProvider handles missing clientId gracefully
   return config?.googleClientId
     ? <GoogleOAuthProvider clientId={config.googleClientId}>{body}</GoogleOAuthProvider>
     : body;

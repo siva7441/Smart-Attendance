@@ -1,13 +1,21 @@
-// API base URL - use relative path for Vercel (proxied via vercel.json rewrites)
-// or full URL from env for local development
-const API = import.meta.env.VITE_API_URL || "";
+const configuredApiUrl = import.meta.env.VITE_API_URL || "";
+const apiBaseUrl = (configuredApiUrl || (import.meta.env.DEV ? "http://localhost:5000" : ""))
+  .replace(/\/+$/, "")
+  .replace(/\/api$/i, "");
 
 export const getToken = () =>
   localStorage.getItem("sa_token") || sessionStorage.getItem("sa_token");
 
 export const getUser = () => {
   const raw = localStorage.getItem("sa_user") || sessionStorage.getItem("sa_user");
-  return raw ? JSON.parse(raw) : null;
+  if (!raw) return null;
+
+  try {
+    return JSON.parse(raw);
+  } catch {
+    clearSession();
+    return null;
+  }
 };
 
 export function saveSession(auth, remember) {
@@ -17,28 +25,41 @@ export function saveSession(auth, remember) {
 }
 
 export function clearSession() {
-  ["sa_token", "sa_user"].forEach((k) => {
-    localStorage.removeItem(k);
-    sessionStorage.removeItem(k);
+  ["sa_token", "sa_user"].forEach((key) => {
+    localStorage.removeItem(key);
+    sessionStorage.removeItem(key);
   });
 }
 
 async function request(path, options = {}) {
+  if (!apiBaseUrl && !import.meta.env.DEV) {
+    throw new Error("The backend URL is not configured. Set VITE_API_URL in the deployment settings.");
+  }
+
   const token = getToken();
-  const url = API ? `${API}${path}` : path; // Relative path when no API URL set
-  const res = await fetch(url, {
+  const res = await fetch(`${apiBaseUrl}/api${path}`, {
     ...options,
     headers: {
       "Content-Type": "application/json",
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...options.headers,
     },
   });
+
   if (res.status === 401 && token) {
     clearSession();
     window.location.reload();
   }
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.message || "Something went wrong");
+
+  let data;
+  try {
+    data = await res.json();
+  } catch {
+    data = null;
+  }
+
+  if (!res.ok) throw new Error(data?.message || `Request failed (${res.status})`);
+  if (data === null) throw new Error("The server returned an invalid response.");
   return data;
 }
 

@@ -2,7 +2,7 @@ import { useState } from "react";
 import { GoogleLogin } from "@react-oauth/google";
 import { ArrowLeft, ArrowRight } from "lucide-react";
 import Logo from "../components/Logo";
-import { api, saveSession } from "../api";
+import { api, saveSession } from "../config/api";
 
 export default function Register({ go, onAuth, toast, config }) {
   const [f, setF] = useState({ fullName: "", employeeId: "", department: "", email: "", password: "", confirm: "" });
@@ -21,7 +21,7 @@ export default function Register({ go, onAuth, toast, config }) {
       saveSession(auth, true);
       onAuth(auth);
     } catch (err) { toast(err.message); }
-    setBusy(false);
+    finally { setBusy(false); }
   }
 
   async function google(cred) {
@@ -31,7 +31,7 @@ export default function Register({ go, onAuth, toast, config }) {
       saveSession(auth, true);
       onAuth(auth);
     } catch (err) { toast(err.message); }
-    setGoogleBusy(false);
+    finally { setGoogleBusy(false); }
   }
 
   return (
@@ -57,23 +57,27 @@ export default function Register({ go, onAuth, toast, config }) {
       <div className="divider"><span>OR SIGN UP WITH</span></div>
 
       {/* Prominent Google Sign-Up Button */}
-      <button className="btn-google glass" disabled={googleBusy} onClick={() => {}}>
-        <GoogleLogin
-          onSuccess={google}
-          onError={() => toast("Google sign-in failed")}
-          type="standard"
-          theme="filled_blue"
-          size="large"
-          logoAlignment="left"
-          text="Sign up with Google"
-          disabled={googleBusy}
-          useOneTap={false}
-        />
-      </button>
+      {config?.googleClientId ? (
+        <div className="btn-google glass">
+          <GoogleLogin
+            onSuccess={google}
+            onError={() => toast("Google sign-in failed")}
+            type="standard"
+            theme="filled_blue"
+            size="large"
+            logoAlignment="left"
+            text="Sign up with Google"
+            disabled={googleBusy}
+            useOneTap={false}
+          />
+        </div>
+      ) : <p className="subtitle">Google sign-up is unavailable. Use email and password.</p>}
 
-      <p className="subtitle spaced" style={{marginTop: "8px", fontSize: "13px"}}>
-        {googleBusy ? "Creating account with Google…" : "Google sign-up creates your account automatically"}
-      </p>
+      {config?.googleClientId && (
+        <p className="subtitle spaced" style={{marginTop: "8px", fontSize: "13px"}}>
+          {googleBusy ? "Creating account with Google…" : "Google sign-up creates your account automatically"}
+        </p>
+      )}
 
       <button className="link center-link" onClick={() => go("login")}>Already have an account? Login</button>
     </div>

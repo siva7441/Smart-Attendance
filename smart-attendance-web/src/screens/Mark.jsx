@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { api } from "../api";
+import { api } from "../config/api";
 
 const today = () => new Date().toLocaleDateString("en-CA");
 const STATUSES = ["Present", "Absent", "OD"];
